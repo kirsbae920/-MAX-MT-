@@ -31,14 +31,17 @@ jobs:
         run: |
           if (!(Test-Path 'dist/聚财MAX-MT/聚财MAX-MT.exe')) { throw 'EXE missing' }
           python -X utf8 verify_logo.py --package dist/聚财MAX-MT
+      - name: Package Windows directory
+        shell: pwsh
+        run: Compress-Archive -Path 'dist/聚财MAX-MT/*' -DestinationPath 'dist/聚财MAX-MT-Windows-x64.zip' -Force
       - uses: actions/upload-artifact@v4
         with:
           name: 聚财MAX-MT-Windows-x64
-          path: dist/聚财MAX-MT/**
+          path: dist/聚财MAX-MT-Windows-x64.zip
           if-no-files-found: error
       - name: Publish GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/聚财MAX-MT/**
+          files: dist/聚财MAX-MT-Windows-x64.zip
           generate_release_notes: true

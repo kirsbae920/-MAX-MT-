@@ -386,3 +386,29 @@ def export_rows(
         return n
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def export_rows_pair(
+    path, directory, stop, run=None, status=None, detail=False, current=None,
+    stem="筛选结果",
+):
+    """Write matching XLSX and CSV exports into one local folder."""
+    from datetime import datetime
+
+    folder = Path(directory)
+    folder.mkdir(parents=True, exist_ok=True)
+    safe_stem = re.sub(r"[\\/:*?\"<>|]+", "_", str(stem)).strip(" ._") or "筛选结果"
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    base = folder / f"{safe_stem}_{stamp}"
+    xlsx = base.with_suffix(".xlsx")
+    csv_path = base.with_suffix(".csv")
+    count = export_rows(path, xlsx, stop, run, status, detail, current)
+    try:
+        csv_count = export_rows(path, csv_path, stop, run, status, detail, current)
+        if csv_count != count:
+            raise RuntimeError(f"导出记录数不一致：Excel {count}，CSV {csv_count}")
+    except Exception:
+        # Keep the already completed workbook; remove only an incomplete CSV.
+        csv_path.unlink(missing_ok=True)
+        raise
+    return {"count": count, "xlsx": str(xlsx), "csv": str(csv_path)}

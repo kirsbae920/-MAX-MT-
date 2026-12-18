@@ -7,6 +7,7 @@ from dataclasses import dataclass, asdict, replace
 from datetime import datetime
 from pathlib import Path
 from .contact_store import connect, ensure_contacts, meta, defer, rebuild
+from .automatic_verification import ensure_schema as ensure_auto_verification, verify_imported
 from .stream_importer import (
     INSERT,
     REASONS,
@@ -89,6 +90,7 @@ class ScaleImportEngine:
         self.defer_bytes = defer_bytes
         with closing(self.connect()) as c:
             ensure_contacts(c, repair=False)
+            ensure_auto_verification(c)
 
     def connect(self, importing=False):
         return connect(self.db_path, self.cache_mb)
@@ -280,6 +282,8 @@ class ScaleImportEngine:
                                 )
                                 st.confirmed_authorized += meta(c)["approved"] - before
                                 st.inserted += n
+                                if batch:
+                                    verify_imported(c, (r[KEY_COL] for r in batch), online=True)
                                 st.duplicate += len(batch) - n
                                 if task and batch:
                                     c.execute("DELETE FROM import_keys")

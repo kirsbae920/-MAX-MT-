@@ -130,9 +130,16 @@
     "api_key": "",
     "enabled": true
   },
-  "application_name": "聚财MAX-MT",
+  "application_name": "聚财Pro MT",
   "data_directory": "~/JuCaiV2",
   "import": {
     "batch_size": 5000
+  },
+  "web_verification": {
+    "enabled": true,
+    "max_records_per_run": 100,
+    "max_phone_records_per_run": 1000000,
+    "timeout_seconds": 12,
+    "description": "对明确标注为企业/机构的记录检索公开网页，并对筛选匹配记录中的每个电话号码单独进行公开网页精确号码搜索；不进行姓名反向搜索或持有人身份推断。"
   }
 }

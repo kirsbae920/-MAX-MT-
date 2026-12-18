@@ -457,7 +457,7 @@ class MainWindow(Tasks, SourcePage, Browser, QMainWindow):
         super().__init__()
         self.db = Database()
         self.start_workers(DB_PATH, self.db.config)
-        self.setWindowTitle("聚财MAX-MT | 任务筛选与数据工作台")
+        self.setWindowTitle("聚财Pro MT | 任务筛选与数据工作台")
         icon_path = resource_path("聚财_logo.ico")
         if icon_path.is_file():
             self.setWindowIcon(QIcon(str(icon_path)))
@@ -513,7 +513,7 @@ class MainWindow(Tasks, SourcePage, Browser, QMainWindow):
             logo_label.setFixedSize(52, 52)
             header.addWidget(logo_label, 0, Qt.AlignVCenter)
         title_box = QVBoxLayout()
-        title = QLabel("聚财MAX-MT")
+        title = QLabel("聚财Pro MT")
         title.setStyleSheet("font-weight:800;font-size:16pt")
         title_box.addWidget(title)
         header.addLayout(title_box)
@@ -2510,7 +2510,7 @@ class MainWindow(Tasks, SourcePage, Browser, QMainWindow):
         stats = QHBoxLayout()
         stats.setSpacing(8)
         self.stat_total = self._make_stat_card(
-            "当前任务进度", "0 / 0", "已导入 · 待确认单独统计"
+            "当前任务进度", "0 / 0", "已导入记录"
         )
         self.stat_match = self._make_stat_card("当前任务符合", "0", "符合条件")
         self.stat_reject = self._make_stat_card("当前任务不符合", "0", "未符合条件")
@@ -2574,12 +2574,11 @@ class MainWindow(Tasks, SourcePage, Browser, QMainWindow):
         self.pause_btn.setEnabled(False)
         self.stop_btn = button(bar, "取消 / 停止", self.stop_job)
         self.stop_btn.setEnabled(False)
-        button(bar, "待确认", self.pending_review)
         self.keep_unknown = QCheckBox("保留缺失项")
         self.keep_unknown.setChecked(True)
         bar.addWidget(self.keep_unknown)
         paste_label = QLabel(
-            "筛选只读取已确认授权资料。待确认单独统计，明确拒绝的记录跳过。"
+            "统一导入入口：支持多种文件和粘贴数据；系统自动整理并核对公开信息。明确拒绝处理的资料不会进入筛选。"
         )
         paste_label.setWordWrap(True)
         il.addWidget(paste_label)
@@ -2752,7 +2751,7 @@ class MainWindow(Tasks, SourcePage, Browser, QMainWindow):
         empty_title = QLabel("暂无筛选结果")
         empty_title.setAlignment(Qt.AlignCenter)
         empty_title.setStyleSheet("font-weight:700;color:#87909B")
-        empty_hint = QLabel("导入本地数据并设置筛选条件，点击开始筛选。")
+        empty_hint = QLabel("导入资料并设置条件；开始筛选后自动核对可查询的公开网页信息，并生成 Excel + CSV，保存在 exports 文件夹。")
         empty_hint.setAlignment(Qt.AlignCenter)
         empty_layout.addWidget(empty_title)
         empty_layout.addWidget(empty_hint)
@@ -4462,7 +4461,7 @@ def main():
     configure_crash_logging()
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    app.setApplicationName("聚财MAX-MT")
+    app.setApplicationName("聚财Pro MT")
     app.setWindowIcon(QIcon(str(resource_path("聚财_logo.ico"))))
     from PySide6.QtCore import QLockFile
 

@@ -28,11 +28,13 @@ from core.result_view import (
     filter_job,
     result_page,
     export_rows,
+    export_rows_pair,
     SHORT,
     readable,
     run_info,
 )
 from core.data_engine import PublicDataEngine
+from core.web_verification import verify_run, verify_phone_run, export_web_audit_pair
 
 
 class Bridge(QObject):
@@ -126,7 +128,7 @@ class Tasks:
             self._filter_running
             or self._import_worker_running
             or bool(
-                {"export", "page", "repair", "web-save", "review"}
+                {"export", "auto-export", "page", "repair", "web-save", "review"}
                 & self.callbacks.keys()
             )
         )
@@ -470,7 +472,7 @@ class Tasks:
         self.stop_btn.setEnabled(True)
         self.filter_run_btn.setEnabled(False)
         self.monitor_status.setText("后台筛选中")
-        self.filter_header_status.setText("正在筛选已确认资料")
+        self.filter_header_status.setText("正在筛选并自动核对公开网页（仅企业/机构记录）")
 
         def complete(result):
             checked, matched, unsure, self.matched = result
@@ -485,10 +487,72 @@ class Tasks:
             self.result_tab.setCurrentIndex(0 if q["keep_unknown"] else 3)
             self.result_tab.blockSignals(False)
             self.page()
+            # Every successful run is archived locally in both requested formats.
+            task_label = f"任务{q['task']}" if q["task"] else "全库"
+            export_stem = f"聚财MAX-MT_{task_label}_筛选结果"
+            export_dir = self.root / "exports"
+            self.monitor_status.setText("筛选完成，正在自动生成 Excel + CSV")
+
+            def auto_export_done(result):
+                suffix = " · 已生成联网核对明细" if result.get("web_audit") else ""
+                self.monitor_status.setText(
+                    f"筛选与导出完成：符合 {matched:,} · 待确认 {unsure:,} · 导出 {result['count']:,} 条{suffix}"
+                )
+                self.statusBar().showMessage(
+                    f"已自动保存 Excel + CSV：{export_dir}", 15000
+                )
+
+            def auto_export_fail(error):
+                self.monitor_status.setText("筛选完成；自动导出失败：" + str(error)[:160])
+                self.statusBar().showMessage("自动导出失败，请检查磁盘空间和 exports 目录权限", 12000)
+
+            def write_auto_exports():
+                with closing(connect(self.path, 8)) as c:
+                    latest = run_info(c, q["task"], q["mode"])
+                if not latest:
+                    raise RuntimeError("找不到本次筛选记录，未生成导出文件")
+                result = export_rows_pair(
+                    self.path, export_dir, self.stopping, run=latest[0],
+                    status=None if q["keep_unknown"] else 1,
+                    detail=False, stem=export_stem,
+                )
+                web_cfg = self.config.get("web_verification", {})
+                if web_cfg.get("enabled", True):
+                    audit = export_web_audit_pair(self.path, export_dir, latest[0], export_stem)
+                    result["web_audit"] = audit
+                return result
+
+            self.submit(
+                "auto-export", write_auto_exports, auto_export_done,
+                auto_export_fail, True,
+            )
+
+        def run_filter_and_web_verify():
+            result = filter_job(self.path, q, self.stopping, self.bridge.progress.emit)
+            web_cfg = self.config.get("web_verification", {})
+            if web_cfg.get("enabled", True) and not self.stopping.is_set():
+                with closing(connect(self.path, 8)) as c:
+                    latest = run_info(c, q["task"], q["mode"])
+                if latest:
+                    def web_progress(done, total):
+                        self.bridge.progress.emit((done, total, 0, 0, 0))
+                    verify_run(
+                        self.path, latest[0], stop=self.stopping,
+                        max_records=web_cfg.get("max_records_per_run", 100),
+                        timeout=web_cfg.get("timeout_seconds", 12),
+                        progress=web_progress,
+                    )
+                    verify_phone_run(
+                        self.path, latest[0], stop=self.stopping,
+                        max_records=web_cfg.get("max_phone_records_per_run", 10000),
+                        timeout=web_cfg.get("timeout_seconds", 12),
+                        progress=web_progress,
+                    )
+            return result
 
         if not self.submit(
             "filter",
-            lambda: filter_job(self.path, q, self.stopping, self.bridge.progress.emit),
+            run_filter_and_web_verify,
             complete,
             self._task_failure,
             True,
